@@ -1,4 +1,3 @@
-
 import { useState } from 'react';
 import Dashboard from './Dashboard';
 
@@ -21,27 +20,13 @@ function App() {
 
     try {
       const endpoint = page === 'login' ? 'login' : 'register';
-
-      const response = await fetch(
-        `http://localhost:5000/api/auth/${endpoint}`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify(
-            page === 'login'
-              ? { email, password }
-              : { name, email, password }
-          )
-        }
-      );
-
+      const response = await fetch(`http://localhost:5000/api/auth/${endpoint}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(page === 'login' ? { email, password } : { name, email, password })
+      });
       const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || 'Something went wrong');
-      }
+      if (!response.ok) throw new Error(data.message || 'Something went wrong');
 
       if (page === 'register') {
         setMessage('Registration successful! Please login.');
@@ -53,7 +38,6 @@ function App() {
         localStorage.setItem('user', JSON.stringify(data.user));
         setLoggedInUser(data.user);
       }
-
     } catch (error) {
       setMessage(error.message);
     } finally {
@@ -71,177 +55,71 @@ function App() {
     setMessage('');
   };
 
-  if (loggedInUser) {
-    return (
-      <Dashboard
-        user={loggedInUser}
-        onLogout={handleLogout}
-      />
-    );
-  }
+  if (loggedInUser) return <Dashboard user={loggedInUser} onLogout={handleLogout} />;
 
   return (
-    <div className="min-h-screen bg-[#F5F0EA] flex items-center justify-center p-4 md:p-8">
-      <div className="w-full max-w-6xl min-h-[650px] bg-white rounded-3xl overflow-hidden shadow-2xl grid md:grid-cols-2">
-
-        <div className="relative bg-gradient-to-br from-[#260B15] via-[#581B30] to-[#8B354E] text-white p-10 md:p-14 flex flex-col justify-between overflow-hidden">
-
-          <div className="absolute w-80 h-80 rounded-full border border-white/10 -top-24 -right-20"></div>
-          <div className="absolute w-96 h-96 rounded-full border border-white/10 -bottom-40 -left-20"></div>
-
-          <div className="relative z-10">
-            <h1 className="text-3xl font-bold tracking-wide">
-              Quick<span className="text-[#D9B98B]">Poll.</span>
-            </h1>
-            <p className="text-white/60 text-sm mt-2 tracking-widest uppercase">
-              Your voice. Your choice.
-            </p>
+    <main className="auth-shell">
+      <section className="auth-card">
+        <div className="auth-art-panel">
+          <div className="art-orbit art-orbit-one" />
+          <div className="art-orbit art-orbit-two" />
+          <div className="art-glow art-glow-one" />
+          <div className="art-glow art-glow-two" />
+          <div className="brand-lockup">
+            <span className="brand-mark">Q</span>
+            <span>QuickPoll<span className="brand-period">.</span></span>
           </div>
-
-          <div className="relative z-10 my-16">
-            <p className="text-[#D9B98B] uppercase tracking-[4px] text-xs mb-5">
-              Make every opinion count
-            </p>
-
-            <h2 className="text-4xl md:text-5xl font-semibold leading-tight">
-              Decisions are better
-              <span className="text-[#D9B98B]"> together.</span>
-            </h2>
-
-            <p className="text-white/70 mt-6 leading-7 max-w-sm">
-              Create polls, share opinions and discover what people really think.
-              All in one place.
-            </p>
+          <div className="auth-art-copy">
+            <span className="eyebrow light-eyebrow">YOUR VOICE, IN FOCUS</span>
+            <h1>Great ideas start with <em>a question.</em></h1>
+            <p>Bring people together, collect perspectives, and make better decisions with QuickPoll.</p>
+            <div className="floating-poll-card">
+              <div className="floating-card-top"><span className="live-dot" /> COMMUNITY POLL <span>•••</span></div>
+              <strong>What should we explore next?</strong>
+              <div className="mini-option"><span>Design ideas</span><b>68%</b></div>
+              <div className="mini-track"><i style={{ width: '68%' }} /></div>
+              <div className="mini-option"><span>New features</span><b>32%</b></div>
+              <div className="mini-track"><i style={{ width: '32%' }} /></div>
+            </div>
           </div>
-
-          <p className="relative z-10 text-white/50 text-xs">
-            © 2026 QuickPoll. All rights reserved.
-          </p>
+          <p className="auth-footnote">Thoughtful questions. Clearer decisions.</p>
         </div>
 
-        <div className="p-8 md:p-14 flex flex-col justify-center">
-          <div className="max-w-md w-full mx-auto">
+        <div className="auth-form-panel">
+          <div className="mobile-brand brand-lockup"><span className="brand-mark">Q</span><span>QuickPoll<span className="brand-period">.</span></span></div>
+          <div className="auth-form-wrap">
+            <span className="eyebrow">WELCOME TO QUICKPOLL</span>
+            <h2>{page === 'login' ? 'Welcome back' : 'Create your account'}</h2>
+            <p className="auth-subtitle">{page === 'login' ? 'Sign in to continue to your workspace.' : 'A few details and you’re ready to go.'}</p>
 
-            <p className="text-[#9A5266] uppercase tracking-[3px] text-xs font-semibold mb-3">
-              Welcome to QuickPoll
-            </p>
-
-            <h2 className="text-3xl font-bold text-[#32131F]">
-              {page === 'login' ? 'Welcome back.' : 'Create your account.'}
-            </h2>
-
-            <p className="text-gray-500 mt-3 mb-8 text-sm">
-              {page === 'login'
-                ? 'Sign in to continue to your dashboard.'
-                : 'Join QuickPoll and start creating polls.'}
-            </p>
-
-            <div className="flex bg-[#F6F1F0] rounded-xl p-1 mb-7">
-              <button
-                type="button"
-                onClick={() => {
-                  setPage('login');
-                  setMessage('');
-                }}
-                className={`w-1/2 py-3 rounded-lg text-sm font-semibold transition ${
-                  page === 'login'
-                    ? 'bg-[#641F36] text-white shadow-md'
-                    : 'text-gray-600'
-                }`}
-              >
-                Login
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setPage('register');
-                  setMessage('');
-                }}
-                className={`w-1/2 py-3 rounded-lg text-sm font-semibold transition ${
-                  page === 'register'
-                    ? 'bg-[#641F36] text-white shadow-md'
-                    : 'text-gray-600'
-                }`}
-              >
-                Register
-              </button>
+            <div className="auth-tabs">
+              <button type="button" className={page === 'login' ? 'active' : ''} onClick={() => { setPage('login'); setMessage(''); }}>Sign in</button>
+              <button type="button" className={page === 'register' ? 'active' : ''} onClick={() => { setPage('register'); setMessage(''); }}>Create account</button>
             </div>
 
-            <form className="space-y-5" onSubmit={handleSubmit}>
-
+            <form className="auth-form" onSubmit={handleSubmit}>
               {page === 'register' && (
-                <div>
-                  <label className="block text-sm font-medium text-[#32131F] mb-2">
-                    Full Name
-                  </label>
-                  <input
-                    required
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    type="text"
-                    placeholder="Enter your full name"
-                    className="w-full border border-[#E8DFDC] rounded-xl px-4 py-3.5 outline-none focus:border-[#8B354E]"
-                  />
-                </div>
+                <label>Full name
+                  <input required value={name} onChange={e => setName(e.target.value)} type="text" placeholder="Your name" autoComplete="name" />
+                </label>
               )}
-
-              <div>
-                <label className="block text-sm font-medium text-[#32131F] mb-2">
-                  Email Address
-                </label>
-                <input
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  type="email"
-                  placeholder="you@example.com"
-                  className="w-full border border-[#E8DFDC] rounded-xl px-4 py-3.5 outline-none focus:border-[#8B354E]"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-[#32131F] mb-2">
-                  Password
-                </label>
-                <input
-                  required
-                  minLength={8}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  type="password"
-                  placeholder="Enter your password"
-                  className="w-full border border-[#E8DFDC] rounded-xl px-4 py-3.5 outline-none focus:border-[#8B354E]"
-                />
-              </div>
-
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full bg-[#641F36] hover:bg-[#481426] disabled:opacity-60 text-white py-4 rounded-xl font-semibold tracking-wide shadow-lg transition"
-              >
-                {loading
-                  ? 'Please wait...'
-                  : page === 'login'
-                    ? 'Sign In →'
-                    : 'Create Account →'}
+              <label>Email address
+                <input required value={email} onChange={e => setEmail(e.target.value)} type="email" placeholder="you@example.com" autoComplete="email" />
+              </label>
+              <label>Password
+                <input required minLength={8} value={password} onChange={e => setPassword(e.target.value)} type="password" placeholder="At least 8 characters" autoComplete={page === 'login' ? 'current-password' : 'new-password'} />
+              </label>
+              <button className="primary-button auth-submit" type="submit" disabled={loading}>
+                {loading ? 'Please wait…' : page === 'login' ? 'Sign in to QuickPoll' : 'Create my account'} <span>↗</span>
               </button>
             </form>
-
-            {message && (
-              <p className="text-center text-sm mt-5 text-[#641F36]">
-                {message}
-              </p>
-            )}
-
-            <p className="text-center text-xs text-gray-400 mt-8">
-              Your opinions deserve to be heard.
-            </p>
-
+            {message && <p className="form-message" role="status">{message}</p>}
+            <p className="auth-small-note">Your opinions deserve to be heard.</p>
           </div>
+          <p className="auth-copyright">© 2026 QuickPoll. Made for better conversations.</p>
         </div>
-      </div>
-    </div>
+      </section>
+    </main>
   );
 }
 

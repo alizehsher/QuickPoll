@@ -18,7 +18,6 @@ function Dashboard({ user, onLogout }) {
 
   const [sharePoll, setSharePoll] = useState(null);
 
-  // NEW: Enter Poll ID
   const [pollIdInput, setPollIdInput] = useState('');
   const [openingById, setOpeningById] = useState(false);
 
@@ -30,6 +29,18 @@ function Dashboard({ user, onLogout }) {
     Authorization: `Bearer ${token}`
   };
 
+  // Handle invalid or expired token
+  const handleResponse = async (response) => {
+    if (response.status === 401) {
+      alert('Your session has expired. Please login again.');
+      onLogout();
+      return false;
+    }
+
+    return true;
+  };
+
+  // LOAD DASHBOARD DATA
   const loadData = useCallback(async () => {
     setLoading(true);
     setError('');
@@ -41,29 +52,57 @@ function Dashboard({ user, onLogout }) {
         fetch(`${API}/polls/public`, { headers })
       ]);
 
+      const responses = [mine, trending, publicData];
+
+      for (const response of responses) {
+        if (!(await handleResponse(response))) {
+          return;
+        }
+      }
+
       const mineData = await mine.json();
       const trendingData = await trending.json();
       const publicDataResult = await publicData.json();
 
       if (!mine.ok || !trending.ok || !publicData.ok) {
-        throw new Error('Unable to load polls.');
+        throw new Error(
+          mineData.message ||
+          trendingData.message ||
+          publicDataResult.message ||
+          'Unable to load polls.'
+        );
       }
 
-      setPolls(Array.isArray(mineData) ? mineData : mineData.polls || []);
-      setTrendingPolls(Array.isArray(trendingData) ? trendingData : trendingData.polls || []);
-      setPublicPolls(Array.isArray(publicDataResult) ? publicDataResult : publicDataResult.polls || []);
+      setPolls(
+        Array.isArray(mineData)
+          ? mineData
+          : mineData.polls || []
+      );
+
+      setTrendingPolls(
+        Array.isArray(trendingData)
+          ? trendingData
+          : trendingData.polls || []
+      );
+
+      setPublicPolls(
+        Array.isArray(publicDataResult)
+          ? publicDataResult
+          : publicDataResult.polls || []
+      );
 
     } catch (err) {
       setError(err.message);
     } finally {
       setLoading(false);
     }
-  }, [token]);
+  }, [token, onLogout]);
 
   useEffect(() => {
     loadData();
   }, [loadData]);
 
+  // CREATE POLL
   const createPoll = async (e) => {
     e.preventDefault();
 
@@ -86,6 +125,8 @@ function Dashboard({ user, onLogout }) {
         })
       });
 
+      if (!(await handleResponse(response))) return;
+
       const data = await response.json();
 
       if (!response.ok) {
@@ -107,11 +148,14 @@ function Dashboard({ user, onLogout }) {
     }
   };
 
+  // OPEN POLL
   const openPoll = async (poll) => {
     try {
       const response = await fetch(`${API}/polls/${poll.poll_id}`, {
         headers
       });
+
+      if (!(await handleResponse(response))) return;
 
       const data = await response.json();
 
@@ -126,7 +170,7 @@ function Dashboard({ user, onLogout }) {
     }
   };
 
-  // NEW: Open poll using entered ID
+  // OPEN POLL BY ID
   const openPollById = async (e) => {
     e.preventDefault();
 
@@ -143,6 +187,8 @@ function Dashboard({ user, onLogout }) {
       const response = await fetch(`${API}/polls/${id}`, {
         headers
       });
+
+      if (!(await handleResponse(response))) return;
 
       const data = await response.json();
 
@@ -166,6 +212,7 @@ function Dashboard({ user, onLogout }) {
     }
   };
 
+  // CLOSE POLL
   const closePoll = async (id) => {
     if (!window.confirm('Are you sure you want to close this poll?')) return;
 
@@ -174,6 +221,8 @@ function Dashboard({ user, onLogout }) {
         method: 'PATCH',
         headers
       });
+
+      if (!(await handleResponse(response))) return;
 
       const data = await response.json();
 
@@ -188,6 +237,7 @@ function Dashboard({ user, onLogout }) {
     }
   };
 
+  // DELETE POLL
   const deletePoll = async (id) => {
     if (!window.confirm('Are you sure you want to delete this poll?')) return;
 
@@ -196,6 +246,8 @@ function Dashboard({ user, onLogout }) {
         method: 'DELETE',
         headers
       });
+
+      if (!(await handleResponse(response))) return;
 
       const data = await response.json();
 
@@ -210,6 +262,7 @@ function Dashboard({ user, onLogout }) {
     }
   };
 
+  // OPTIONS
   const addOption = () => {
     if (options.length < 10) {
       setOptions([...options, '']);
@@ -228,317 +281,208 @@ function Dashboard({ user, onLogout }) {
   const getPollName = (poll) =>
     poll.question || poll.title || 'Untitled Poll';
 
+  // PREMIUM POLL CARDS
   const renderPollCards = (items, owned = false) => {
-    if (loading) return <p className="text-gray-500">Loading polls...</p>;
+    if (loading) {
+      return <div className="rounded-3xl border border-violet-100 bg-white p-8 text-center text-slate-500">Loading polls...</div>;
+    }
 
-    if (!items.length) return <p className="text-gray-500">No polls available yet.</p>;
+    if (!items.length) {
+      return (
+        <div className="rounded-3xl border border-dashed border-violet-200 bg-white/80 p-10 text-center">
+          <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-violet-50 text-2xl">📊</div>
+          <h3 className="font-bold text-slate-800">Nothing here yet</h3>
+          <p className="mt-1 text-sm text-slate-500">Polls will appear here when they are available.</p>
+        </div>
+      );
+    }
 
     return (
-      <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-5">
-        {items.map(poll => (
-          <div key={poll.poll_id} className="bg-white border border-[#E8DFDC] rounded-2xl p-6 shadow-sm hover:shadow-lg transition">
-
-            <div className="flex justify-between items-start gap-3">
-              <div>
-                <p className="text-xs font-semibold text-[#9A5266] mb-2">
-                  Poll ID: #{poll.poll_id}
-                </p>
-
-                <h3 className="font-bold text-lg text-[#32131F]">
-                  {getPollName(poll)}
-                </h3>
+      <div className="grid gap-5 sm:grid-cols-2 2xl:grid-cols-3">
+        {items.map((poll, index) => (
+          <article key={poll.poll_id} className="group rounded-3xl border border-violet-100/90 bg-white p-5 shadow-[0_8px_30px_rgba(76,29,149,0.05)] transition duration-200 hover:-translate-y-1 hover:border-violet-200 hover:shadow-[0_16px_38px_rgba(76,29,149,0.11)]">
+            <div className="mb-5 flex items-start justify-between gap-3">
+              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-100 to-fuchsia-50 text-xl">
+                {['🗳️', '✨', '💬', '📈'][index % 4]}
               </div>
-
-              <span className={`text-xs px-3 py-1 rounded-full ${
-                poll.is_closed ? 'bg-gray-100 text-gray-500' : 'bg-green-50 text-green-700'
-              }`}>
-                {poll.is_closed ? 'Closed' : 'Active'}
+              <span className={`rounded-full px-3 py-1 text-[11px] font-bold tracking-wide ${poll.is_closed ? 'bg-slate-100 text-slate-500' : 'bg-emerald-50 text-emerald-700'}`}>
+                <span className="mr-1">●</span>{poll.is_closed ? 'CLOSED' : 'ACTIVE'}
               </span>
             </div>
-
-            <p className="text-sm text-gray-500 mt-3">
-              {poll.total_votes || poll.vote_count || 0} votes
-            </p>
-
-            <div className="flex flex-wrap gap-2 mt-5">
-              <button onClick={() => openPoll(poll)} className="bg-[#641F36] text-white px-4 py-2 rounded-lg text-sm">
-                View Poll
-              </button>
-
-              <button onClick={() => setSharePoll(poll)} className="border border-[#D9B98B] text-[#641F36] px-4 py-2 rounded-lg text-sm">
-                Share
-              </button>
-
+            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-violet-500">Poll #{poll.poll_id}</p>
+            <h3 className="mt-2 min-h-[3.5rem] text-lg font-bold leading-snug text-slate-800">{getPollName(poll)}</h3>
+            <div className="mt-4 flex items-center gap-2 text-sm text-slate-500">
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-violet-50 text-violet-600">▤</span>
+              <span><strong className="text-slate-700">{poll.total_votes || poll.vote_count || 0}</strong> votes received</span>
+            </div>
+            <div className="mt-5 flex flex-wrap gap-2 border-t border-slate-100 pt-4">
+              <button onClick={() => openPoll(poll)} className="rounded-xl bg-violet-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-violet-800">View poll</button>
+              <button onClick={() => setSharePoll(poll)} className="rounded-xl border border-violet-200 bg-violet-50/70 px-4 py-2.5 text-sm font-semibold text-violet-700 transition hover:bg-violet-100">Share</button>
               {owned && !poll.is_closed && (
-                <button onClick={() => closePoll(poll.poll_id)} className="border border-gray-300 px-4 py-2 rounded-lg text-sm">
-                  Close
-                </button>
+                <button onClick={() => closePoll(poll.poll_id)} className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-medium text-slate-600 transition hover:bg-slate-50">Close</button>
               )}
-
               {owned && (
-                <button onClick={() => deletePoll(poll.poll_id)} className="text-red-600 border border-red-200 px-4 py-2 rounded-lg text-sm">
-                  Delete
-                </button>
+                <button onClick={() => deletePoll(poll.poll_id)} className="rounded-xl border border-rose-100 px-3 py-2.5 text-sm font-medium text-rose-600 transition hover:bg-rose-50">Delete</button>
               )}
             </div>
-          </div>
+          </article>
         ))}
       </div>
     );
   };
 
   const navItems = [
-    ['overview', 'Overview'],
-    ['create', 'Create Poll'],
-    ['mypolls', 'My Polls'],
-    ['trending', 'Trending Polls'],
-    ['public', 'Public Polls']
+    ['overview', 'Overview', '⌂'],
+    ['create', 'Create Poll', '＋'],
+    ['mypolls', 'My Polls', '▤'],
+    ['trending', 'Trending', '↗'],
+    ['public', 'Explore Polls', '◎']
   ];
 
+  const pageTitle = selectedPoll
+    ? 'Poll details'
+    : navItems.find(item => item[0] === activeTab)?.[1] || 'Overview';
+
+  const changeTab = (key) => {
+    setSelectedPoll(null);
+    setActiveTab(key);
+  };
+
   return (
-    <div className="min-h-screen bg-[#F5F0EA] flex">
-
-      <aside className="w-64 bg-[#260B15] text-white min-h-screen p-6 hidden md:flex flex-col">
-        <h1 className="text-2xl font-bold mb-2">
-          Quick<span className="text-[#D9B98B]">Poll.</span>
-        </h1>
-
-        <p className="text-white/50 text-xs mb-10">YOUR VOICE. YOUR CHOICE.</p>
-
-        <nav className="space-y-2 flex-1">
-          {navItems.map(([key, label]) => (
-            <button
-              key={key}
-              onClick={() => {
-                setSelectedPoll(null);
-                setActiveTab(key);
-              }}
-              className={`w-full text-left px-4 py-3 rounded-xl transition ${
-                activeTab === key ? 'bg-[#641F36] text-white' : 'text-white/70 hover:bg-white/10'
-              }`}
-            >
+    <div className="min-h-screen bg-[#f8f7fc] text-slate-800 md:flex">
+      <aside className="hidden w-[260px] shrink-0 flex-col bg-[#211638] px-5 py-7 text-white md:flex">
+        <div className="mb-10 px-3">
+          <div className="text-[26px] font-extrabold tracking-tight">Quick<span className="text-[#c9b5f5]">Poll.</span></div>
+          <p className="mt-1 text-[10px] font-semibold tracking-[0.25em] text-violet-200/60">YOUR VOICE. YOUR CHOICE.</p>
+        </div>
+        <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-[0.2em] text-violet-200/45">Workspace</p>
+        <nav className="flex-1 space-y-2">
+          {navItems.map(([key, label, icon]) => (
+            <button key={key} onClick={() => changeTab(key)} className={`flex w-full items-center gap-3 rounded-2xl px-4 py-3.5 text-left text-sm font-semibold transition ${activeTab === key && !selectedPoll ? 'bg-[#7654b8] text-white shadow-lg shadow-black/10' : 'text-violet-100/70 hover:bg-white/10 hover:text-white'}`}>
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/10 text-lg">{icon}</span>
               {label}
+              {activeTab === key && !selectedPoll && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-violet-200" />}
             </button>
           ))}
         </nav>
-
-        <div className="border-t border-white/10 pt-5">
-          <p className="text-sm text-white/70 mb-3">{user?.name || user?.email}</p>
-          <button onClick={onLogout} className="w-full text-left text-red-300 hover:text-red-200">
-            Logout
-          </button>
+        <div className="mt-8 rounded-2xl border border-white/10 bg-white/[0.06] p-4">
+          <div className="mb-3 flex h-9 w-9 items-center justify-center rounded-xl bg-violet-300/20 text-sm font-bold text-violet-100">{(user?.name || user?.email || 'U').charAt(0).toUpperCase()}</div>
+          <p className="truncate text-sm font-semibold">{user?.name || 'QuickPoll user'}</p>
+          <p className="mt-0.5 truncate text-xs text-violet-100/50">{user?.email || 'Your workspace'}</p>
+          <button onClick={onLogout} className="mt-4 w-full rounded-xl border border-white/10 px-3 py-2 text-left text-xs font-semibold text-rose-200 transition hover:bg-rose-400/10">↪ Log out</button>
         </div>
       </aside>
 
-      <main className="flex-1 min-w-0 p-5 md:p-10">
-
-        <div className="flex justify-between items-center mb-8">
+      <main className="min-w-0 flex-1 px-4 py-5 sm:px-7 md:px-9 md:py-8 xl:px-12">
+        <header className="mb-7 flex flex-wrap items-center justify-between gap-4">
           <div>
-            <p className="text-xs uppercase tracking-widest text-[#9A5266]">QuickPoll Workspace</p>
-            <h2 className="text-3xl font-bold text-[#32131F] mt-2">
-              {selectedPoll ? 'Poll Details' : navItems.find(item => item[0] === activeTab)?.[1]}
-            </h2>
+            <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-violet-500">QUICKPOLL WORKSPACE</p>
+            <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-[#2c2041] sm:text-3xl">{pageTitle}</h1>
+            <p className="mt-1 text-sm text-slate-500">A clearer way to ask, share and discover opinions.</p>
           </div>
+          <button onClick={loadData} className="rounded-xl border border-violet-100 bg-white px-4 py-2.5 text-sm font-semibold text-violet-700 shadow-sm transition hover:border-violet-200 hover:bg-violet-50">↻ Refresh</button>
+        </header>
 
-          <button onClick={loadData} className="bg-white border px-4 py-2 rounded-lg text-sm">
-            Refresh
-          </button>
-        </div>
-
-        <div className="flex md:hidden gap-2 overflow-x-auto pb-4 mb-5">
-          {navItems.map(([key, label]) => (
-            <button
-              key={key}
-              onClick={() => {
-                setSelectedPoll(null);
-                setActiveTab(key);
-              }}
-              className={`whitespace-nowrap px-4 py-2 rounded-lg text-sm ${
-                activeTab === key ? 'bg-[#641F36] text-white' : 'bg-white text-[#641F36]'
-              }`}
-            >
-              {label}
+        <div className="mb-6 flex gap-2 overflow-x-auto pb-1 md:hidden">
+          {navItems.map(([key, label, icon]) => (
+            <button key={key} onClick={() => changeTab(key)} className={`flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2.5 text-xs font-semibold ${activeTab === key && !selectedPoll ? 'bg-violet-700 text-white' : 'border border-violet-100 bg-white text-violet-700'}`}>
+              <span>{icon}</span>{label}
             </button>
           ))}
-
-          <button onClick={onLogout} className="whitespace-nowrap bg-white text-red-600 px-4 py-2 rounded-lg text-sm">
-            Logout
-          </button>
+          <button onClick={onLogout} className="shrink-0 rounded-xl border border-rose-100 bg-white px-3.5 py-2.5 text-xs font-semibold text-rose-600">Log out</button>
         </div>
 
-        {error && (
-          <p className="bg-red-50 text-red-700 p-4 rounded-xl mb-5">{error}</p>
-        )}
+        {error && <div className="mb-5 rounded-2xl border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</div>}
 
         {selectedPoll ? (
-          <div className="bg-white rounded-2xl p-6 shadow-sm">
-            <button onClick={() => setSelectedPoll(null)} className="text-[#8B354E] mb-5">
-              ← Back
-            </button>
-            <Voting poll={selectedPoll} />
-          </div>
-
+          <section className="rounded-3xl border border-violet-100 bg-white p-5 shadow-sm sm:p-8">
+            <button onClick={() => setSelectedPoll(null)} className="mb-6 rounded-xl bg-violet-50 px-4 py-2 text-sm font-semibold text-violet-700 hover:bg-violet-100">← Back to workspace</button>
+            <Voting poll={selectedPoll} onBack={() => setSelectedPoll(null)} />
+          </section>
         ) : activeTab === 'overview' ? (
           <>
-            {/* NEW: Enter Poll ID section */}
-            <div className="bg-white rounded-2xl p-6 shadow-sm mb-8">
-              <h3 className="text-xl font-bold text-[#32131F] mb-2">
-                Join a Poll
-              </h3>
-
-              <p className="text-sm text-gray-500 mb-4">
-                Have a Poll ID? Enter it below to participate.
-              </p>
-
-              <form onSubmit={openPollById} className="flex flex-col sm:flex-row gap-3">
-                <input
-                  type="number"
-                  min="1"
-                  value={pollIdInput}
-                  onChange={e => setPollIdInput(e.target.value)}
-                  placeholder="Enter Poll ID (e.g. 10)"
-                  className="flex-1 border rounded-xl p-3 outline-none focus:border-[#8B354E]"
-                  required
-                />
-
-                <button
-                  type="submit"
-                  disabled={openingById}
-                  className="bg-[#641F36] text-white px-6 py-3 rounded-xl font-semibold disabled:opacity-60"
-                >
-                  {openingById ? 'Opening...' : 'Open Poll'}
-                </button>
-              </form>
-            </div>
-
-            <div className="bg-gradient-to-r from-[#35111F] to-[#84334D] text-white p-8 md:p-12 rounded-3xl mb-8">
-              <p className="text-[#D9B98B] uppercase tracking-widest text-xs">Welcome back</p>
-              <h3 className="text-3xl md:text-4xl font-bold mt-3">{user?.name || 'Poll Creator'}</h3>
-              <p className="text-white/70 mt-3">
-                Create polls, share opinions and discover what people think.
-              </p>
-              <button onClick={() => setActiveTab('create')} className="bg-[#D9B98B] text-[#260B15] font-semibold px-6 py-3 rounded-xl mt-6">
-                + Create New Poll
-              </button>
-            </div>
-
-            <div className="grid sm:grid-cols-3 gap-5 mb-8">
-              {[
-                ['My Polls', polls.length],
-                ['Trending Polls', trendingPolls.length],
-                ['Public Polls', publicPolls.length]
-              ].map(([label, value]) => (
-                <div key={label} className="bg-white rounded-2xl p-6 shadow-sm">
-                  <p className="text-gray-500 text-sm">{label}</p>
-                  <p className="text-3xl font-bold text-[#641F36] mt-2">{value}</p>
-                </div>
-              ))}
-            </div>
-
-            <div className="bg-white rounded-2xl p-6">
-              <div className="flex justify-between items-center mb-5">
-                <h3 className="text-xl font-bold">Your Recent Polls</h3>
-                <button onClick={() => setActiveTab('mypolls')} className="text-[#8B354E] text-sm">
-                  View all →
-                </button>
+            <section className="relative mb-6 overflow-hidden rounded-[28px] bg-gradient-to-br from-[#30204c] via-[#52377f] to-[#8062bd] p-7 text-white shadow-[0_18px_50px_rgba(78,53,125,0.18)] sm:p-10">
+              <div className="pointer-events-none absolute -right-12 -top-20 h-64 w-64 rounded-full border-[36px] border-white/[0.07]" />
+              <div className="pointer-events-none absolute -bottom-24 right-28 h-48 w-48 rounded-full bg-fuchsia-300/10 blur-2xl" />
+              <div className="relative max-w-2xl">
+                <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-violet-200">WELCOME BACK</p>
+                <h2 className="mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl">{user?.name || 'Poll Creator'}<span className="text-violet-200">.</span></h2>
+                <p className="mt-3 max-w-lg text-sm leading-6 text-violet-100/80">Bring people into the conversation. Create a poll, share it, and discover what everyone thinks.</p>
+                <button onClick={() => changeTab('create')} className="mt-6 rounded-xl bg-white px-5 py-3 text-sm font-bold text-violet-800 shadow-lg transition hover:-translate-y-0.5 hover:bg-violet-50">＋ Create a poll</button>
               </div>
-              {renderPollCards(polls.slice(0, 3), true)}
-            </div>
-          </>
+              <div className="pointer-events-none absolute bottom-5 right-8 hidden rotate-[-8deg] text-7xl opacity-20 sm:block">✳</div>
+            </section>
 
-        ) : activeTab === 'create' ? (
-          <div className="max-w-2xl bg-white rounded-2xl p-7 shadow-sm">
-            <h3 className="text-2xl font-bold text-[#32131F] mb-2">Create a New Poll</h3>
-            <p className="text-gray-500 mb-6">Every participant can vote only once.</p>
-
-            <form onSubmit={createPoll}>
-              <label className="block font-semibold mb-2">Poll Question</label>
-              <input
-                value={question}
-                onChange={e => setQuestion(e.target.value)}
-                required
-                maxLength={250}
-                placeholder="What would you like to ask?"
-                className="w-full border rounded-xl p-4 mb-6 outline-none focus:border-[#8B354E]"
-              />
-
-              <label className="block font-semibold mb-3">Poll Options</label>
-
-              {options.map((option, index) => (
-                <div key={index} className="flex gap-2 mb-3">
-                  <input
-                    value={option}
-                    onChange={e => updateOption(index, e.target.value)}
-                    required
-                    className="flex-1 border rounded-xl p-3 outline-none focus:border-[#8B354E]"
-                    placeholder={`Option ${index + 1}`}
-                  />
-
-                  {options.length > 2 && (
-                    <button type="button" onClick={() => removeOption(index)} className="text-red-600 px-3">
-                      ✕
-                    </button>
-                  )}
+            <section className="mb-6 grid gap-4 sm:grid-cols-3">
+              {[
+                ['Your polls', polls.length, '▤', 'bg-violet-50 text-violet-700'],
+                ['Trending polls', trendingPolls.length, '↗', 'bg-fuchsia-50 text-fuchsia-700'],
+                ['Public polls', publicPolls.length, '◎', 'bg-indigo-50 text-indigo-700']
+              ].map(([label, value, icon, color]) => (
+                <div key={label} className="rounded-3xl border border-violet-100/80 bg-white p-5 shadow-[0_8px_26px_rgba(76,29,149,0.04)]">
+                  <div className="flex items-center justify-between">
+                    <p className="text-sm font-semibold text-slate-500">{label}</p>
+                    <span className={`flex h-10 w-10 items-center justify-center rounded-2xl text-xl ${color}`}>{icon}</span>
+                  </div>
+                  <p className="mt-3 text-3xl font-extrabold tracking-tight text-[#302344]">{value}</p>
                 </div>
               ))}
+            </section>
 
-              {options.length < 10 && (
-                <button type="button" onClick={addOption} className="text-[#8B354E] font-semibold text-sm mb-6">
-                  + Add Option
-                </button>
-              )}
+            <section className="mb-6 rounded-3xl border border-violet-100 bg-white p-5 shadow-[0_8px_26px_rgba(76,29,149,0.04)] sm:p-6">
+              <div className="mb-4 flex items-center gap-3">
+                <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-violet-50 text-xl">🔎</span>
+                <div><h3 className="font-bold text-slate-800">Join a poll</h3><p className="text-xs text-slate-500">Enter a Poll ID shared with you.</p></div>
+              </div>
+              <form onSubmit={openPollById} className="flex flex-col gap-3 sm:flex-row">
+                <input type="number" min="1" value={pollIdInput} onChange={e => setPollIdInput(e.target.value)} placeholder="Enter Poll ID (e.g. 10)" className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none transition focus:border-violet-400 focus:bg-white focus:ring-4 focus:ring-violet-100" required />
+                <button type="submit" disabled={openingById} className="rounded-xl bg-violet-700 px-6 py-3 text-sm font-bold text-white transition hover:bg-violet-800 disabled:opacity-60">{openingById ? 'Opening...' : 'Open poll →'}</button>
+              </form>
+            </section>
 
-              <button disabled={creating} className="block w-full bg-[#641F36] text-white rounded-xl py-4 font-semibold disabled:opacity-60">
-                {creating ? 'Creating...' : 'Create Poll'}
-              </button>
+            <section className="rounded-3xl border border-violet-100 bg-white p-5 shadow-[0_8px_26px_rgba(76,29,149,0.04)] sm:p-6">
+              <div className="mb-5 flex items-center justify-between gap-3"><div><h3 className="text-lg font-extrabold text-slate-800">Your recent polls</h3><p className="mt-1 text-xs text-slate-500">A quick look at what you have created.</p></div><button onClick={() => changeTab('mypolls')} className="shrink-0 text-sm font-bold text-violet-700 hover:text-violet-900">View all →</button></div>
+              {renderPollCards(polls.slice(0, 3), true)}
+            </section>
+          </>
+        ) : activeTab === 'create' ? (
+          <section className="max-w-3xl rounded-3xl border border-violet-100 bg-white p-6 shadow-[0_8px_30px_rgba(76,29,149,0.06)] sm:p-9">
+            <div className="mb-7 flex items-center gap-4"><span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-violet-50 text-2xl">✍️</span><div><h2 className="text-xl font-extrabold text-slate-800">Create a new poll</h2><p className="mt-1 text-sm text-slate-500">Ask a question and add at least two answer options.</p></div></div>
+            <form onSubmit={createPoll}>
+              <label className="mb-2 block text-sm font-bold text-slate-700">Your question</label>
+              <input value={question} onChange={e => setQuestion(e.target.value)} required maxLength={250} placeholder="What would you like to ask?" className="mb-7 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3.5 text-sm outline-none transition focus:border-violet-400 focus:bg-white focus:ring-4 focus:ring-violet-100" />
+              <div className="mb-3 flex items-center justify-between"><label className="text-sm font-bold text-slate-700">Answer options</label><span className="text-xs text-slate-400">{options.length}/10 options</span></div>
+              {options.map((option, index) => (
+                <div key={index} className="mb-3 flex gap-2">
+                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-sm font-bold text-violet-600">{String(index + 1).padStart(2, '0')}</span>
+                  <input value={option} onChange={e => updateOption(index, e.target.value)} required className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none transition focus:border-violet-400 focus:bg-white focus:ring-4 focus:ring-violet-100" placeholder={`Option ${index + 1}`} />
+                  {options.length > 2 && <button type="button" onClick={() => removeOption(index)} className="rounded-xl px-3 text-rose-500 hover:bg-rose-50">✕</button>}
+                </div>
+              ))}
+              {options.length < 10 && <button type="button" onClick={addOption} className="mb-7 mt-2 text-sm font-bold text-violet-700 hover:text-violet-900">＋ Add another option</button>}
+              <button disabled={creating} className="w-full rounded-xl bg-violet-700 py-3.5 text-sm font-bold text-white shadow-md shadow-violet-200 transition hover:bg-violet-800 disabled:opacity-60">{creating ? 'Creating poll...' : 'Create poll'}</button>
             </form>
-          </div>
-
+          </section>
         ) : activeTab === 'mypolls' ? (
           renderPollCards(polls, true)
-
         ) : activeTab === 'trending' ? (
           renderPollCards(trendingPolls)
-
         ) : activeTab === 'public' ? (
           renderPollCards(publicPolls)
-
         ) : null}
       </main>
 
       {sharePoll && (
-        <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl p-7 max-w-md w-full text-center">
-            <h3 className="text-xl font-bold text-[#32131F] mb-3">Share Your Poll</h3>
-            <p className="text-sm text-gray-500 mb-5">{getPollName(sharePoll)}</p>
-            <p className="text-sm font-semibold text-[#641F36] mb-3">
-              Poll ID: #{sharePoll.poll_id}
-            </p>
-
-            <div className="flex justify-center mb-5">
-              <QRCodeSVG
-                value={`${window.location.origin}/?poll=${sharePoll.poll_id}`}
-                size={180}
-              />
-            </div>
-
-            <p className="text-xs text-gray-500 break-all mb-5">
-              {`${window.location.origin}/?poll=${sharePoll.poll_id}`}
-            </p>
-
-            <button
-              onClick={() => {
-                navigator.clipboard.writeText(`${window.location.origin}/?poll=${sharePoll.poll_id}`);
-                alert('Poll link copied!');
-              }}
-              className="w-full bg-[#641F36] text-white py-3 rounded-xl mb-3"
-            >
-              Copy Link
-            </button>
-
-            <button onClick={() => setSharePoll(null)} className="w-full border py-3 rounded-xl">
-              Close
-            </button>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#1b1230]/65 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-[28px] border border-violet-100 bg-white p-7 text-center shadow-2xl">
+            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-violet-50 text-2xl">🔗</div>
+            <h3 className="text-xl font-extrabold text-slate-800">Share your poll</h3>
+            <p className="mt-2 text-sm text-slate-500">{getPollName(sharePoll)}</p>
+            <p className="mt-4 inline-flex rounded-full bg-violet-50 px-4 py-2 text-xs font-bold text-violet-700">Poll ID: #{sharePoll.poll_id}</p>
+            <div className="my-5 flex justify-center rounded-2xl bg-slate-50 p-5"><QRCodeSVG value={`${window.location.origin}/?poll=${sharePoll.poll_id}`} size={180} /></div>
+            <p className="mb-5 break-all text-xs text-slate-400">{`${window.location.origin}/?poll=${sharePoll.poll_id}`}</p>
+            <button onClick={() => { navigator.clipboard.writeText(`${window.location.origin}/?poll=${sharePoll.poll_id}`); alert('Poll link copied!'); }} className="mb-3 w-full rounded-xl bg-violet-700 py-3 text-sm font-bold text-white hover:bg-violet-800">Copy poll link</button>
+            <button onClick={() => setSharePoll(null)} className="w-full rounded-xl border border-slate-200 py-3 text-sm font-semibold text-slate-600 hover:bg-slate-50">Close</button>
           </div>
         </div>
       )}
