@@ -54,6 +54,16 @@ QuickPoll uses four main database tables:
 3. **Poll Options:** Stores available options for each poll.
 4. **Votes:** Stores submitted votes and their relationships with users and polls.
 
+### Entity Relationship Diagram (ERD)
+
+The following diagram illustrates the database tables, primary keys, foreign keys, and relationships.
+
+![QuickPoll ERD](docs/QuickPoll_ERD.png)
+
+The editable pgAdmin ERD project is also available in the `docs` folder as `QuickPoll_ERD.pgerd`.
+
+**Duplicate Vote Prevention:** A unique constraint on `(user_id, poll_id)` prevents the same user from voting more than once in a poll.
+
 ## Project Structure
 
 ```text
@@ -71,6 +81,10 @@ QuickPoll/
 │   ├── src/
 │   ├── index.html
 │   └── package.json
+│
+├── docs/
+│   ├── QuickPoll_ERD.png
+│   └── QuickPoll_ERD.pgerd
 │
 ├── .gitignore
 └── README.md
