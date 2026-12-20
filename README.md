@@ -122,7 +122,7 @@ node server.js
 
 The local backend runs on:
 
-`http://localhost:5000`
+`https://quick-poll-sigma.vercel.app`
 
 ### 3. Frontend Setup
 
