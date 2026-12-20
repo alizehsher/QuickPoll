@@ -20,7 +20,7 @@ function App() {
 
     try {
       const endpoint = page === 'login' ? 'login' : 'register';
-      const response = await fetch(`http://localhost:5000/api/auth/${endpoint}`, {
+      const response = await fetch(`https://quick-poll-sigma.vercel.app/api/auth/${endpoint}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(page === 'login' ? { email, password } : { name, email, password })

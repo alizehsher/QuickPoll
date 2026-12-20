@@ -14,7 +14,7 @@ function Voting({ poll, onBack }) {
         try {
             const token = localStorage.getItem('token');
             const response = await fetch(
-                `http://localhost:5000/api/results/${poll.poll_id}`,
+                `https://quick-poll-sigma.vercel.app/api/results/${poll.poll_id}`,
                 { headers: { Authorization: `Bearer ${token}` } }
             );
             const data = await response.json();
@@ -29,7 +29,7 @@ function Voting({ poll, onBack }) {
     useEffect(() => {
         fetchResults();
         const eventSource = new EventSource(
-            `http://localhost:5000/api/live-results/${poll.poll_id}`
+            `https://quick-poll-sigma.vercel.app/api/live-results/${poll.poll_id}`
         );
 
         eventSource.onmessage = (event) => {
@@ -54,7 +54,7 @@ function Voting({ poll, onBack }) {
         try {
             const token = localStorage.getItem('token');
             const response = await fetch(
-                `http://localhost:5000/api/votes/${poll.poll_id}`,
+                `https://quick-poll-sigma.vercel.app/api/votes/${poll.poll_id}`,
                 {
                     method: 'POST',
                     headers: {

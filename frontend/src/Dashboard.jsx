@@ -22,7 +22,7 @@ function Dashboard({ user, onLogout }) {
   const [openingById, setOpeningById] = useState(false);
 
   const token = localStorage.getItem('token');
-  const API = 'http://localhost:5000/api';
+  const API = 'https://quick-poll-sigma.vercel.app/api';
 
   const headers = {
     'Content-Type': 'application/json',
