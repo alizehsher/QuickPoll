@@ -1,5 +1,11 @@
 # QuickPoll – Online Polling System
 
+## Live Demo
+
+**Try QuickPoll here:** https://quick-poll-sbjc.vercel.app/
+
+**Backend URL:** https://quick-poll-sigma.vercel.app/
+
 ## About the Project
 
 QuickPoll is a web-based polling application that allows users to create polls, share them with others, cast votes, and view results in real time.
@@ -62,7 +68,7 @@ The following diagram illustrates the database tables, primary keys, foreign key
 
 The editable pgAdmin ERD project is also available in the `docs` folder as `QuickPoll_ERD.pgerd`.
 
-**Duplicate Vote Prevention:** A unique constraint on `(user_id, poll_id)` prevents the same user from voting more than once in a poll.
+**Duplicate Vote Prevention:** A unique constraint on `(user_id, poll_id)` prevents the same registered user from voting more than once in a poll.
 
 ## Project Structure
 
@@ -114,7 +120,7 @@ Start the backend server:
 node server.js
 ```
 
-The backend runs on:
+The local backend runs on:
 
 `http://localhost:5000`
 
@@ -133,6 +139,15 @@ npm run dev
 Open the local URL provided by Vite:
 
 `http://localhost:5173`
+
+## Deployment
+
+QuickPoll is deployed using Vercel.
+
+- **Frontend:** https://quick-poll-sbjc.vercel.app/
+- **Backend:** https://quick-poll-sigma.vercel.app/
+
+The deployed backend uses environment variables for database connectivity and authentication.
 
 ## Security
 
