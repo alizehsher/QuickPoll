@@ -2,9 +2,17 @@
 
 ## Live Demo
 
-**Try QuickPoll here:** https://quick-poll-sbjc.vercel.app/
+**Try QuickPoll here:**  
+https://quick-poll-sbjc.vercel.app/
 
-**Backend URL:** https://quick-poll-sigma.vercel.app/
+**Backend URL:**  
+https://quick-poll-sigma.vercel.app/
+
+## Demo Video
+
+Watch the complete QuickPoll demonstration (2:05):
+
+[**Watch QuickPoll Demo**](https://drive.google.com/file/d/1aeXz5ja16XIlUX_RZoklS0afB6iCxc7r/view?usp=sharing)
 
 ## About the Project
 
@@ -122,7 +130,7 @@ node server.js
 
 The local backend runs on:
 
-`https://quick-poll-sigma.vercel.app`
+`http://localhost:5000`
 
 ### 3. Frontend Setup
 
@@ -136,7 +144,7 @@ npm run dev
 
 ### 4. Open the Application
 
-Open the local URL provided by Vite:
+Open the local URL provided by Vite, usually:
 
 `http://localhost:5173`
 
@@ -155,6 +163,7 @@ The deployed backend uses environment variables for database connectivity and au
 - JWT authentication protects private routes.
 - Database credentials and secret keys are stored in environment variables.
 - Sensitive environment files are excluded from GitHub.
+- Parameterized database queries are used to help prevent SQL injection.
 
 ## Future Improvements
 
