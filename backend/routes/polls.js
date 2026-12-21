@@ -48,19 +48,15 @@ router.get('/my-polls', authMiddleware, async (req, res) => {
             [req.user.user_id]
         );
 
-        res.json({
-            polls: result.rows
-        });
+        res.json({ polls: result.rows });
 
     } catch (error) {
         console.error('My polls error:', error);
-
         res.status(500).json({
             message: 'Could not fetch your polls'
         });
     }
 });
-
 
 // GET PUBLIC POLLS
 router.get('/public', authMiddleware, async (req, res) => {
@@ -71,19 +67,15 @@ router.get('/public', authMiddleware, async (req, res) => {
              LIMIT 20`
         );
 
-        res.json({
-            polls: result.rows
-        });
+        res.json({ polls: result.rows });
 
     } catch (error) {
         console.error('Public polls error:', error);
-
         res.status(500).json({
             message: 'Could not fetch public polls'
         });
     }
 });
-
 
 // GET TRENDING POLLS
 router.get('/trending', authMiddleware, async (req, res) => {
@@ -94,19 +86,15 @@ router.get('/trending', authMiddleware, async (req, res) => {
              LIMIT 20`
         );
 
-        res.json({
-            polls: result.rows
-        });
+        res.json({ polls: result.rows });
 
     } catch (error) {
         console.error('Trending polls error:', error);
-
         res.status(500).json({
             message: 'Could not fetch trending polls'
         });
     }
 });
-
 
 // GET POLL BY ID
 router.get('/:poll_id', authMiddleware, async (req, res) => {
@@ -154,19 +142,15 @@ router.get('/:poll_id', authMiddleware, async (req, res) => {
             });
         }
 
-        res.json({
-            poll: result.rows[0]
-        });
+        res.json({ poll: result.rows[0] });
 
     } catch (error) {
         console.error('Get poll error:', error);
-
         res.status(500).json({
             message: 'Could not fetch poll'
         });
     }
 });
-
 
 // CREATE POLL
 router.post('/create', authMiddleware, async (req, res) => {
@@ -188,7 +172,7 @@ router.post('/create', authMiddleware, async (req, res) => {
         typeof allow_multiple_votes !== 'boolean'
     ) {
         return res.status(400).json({
-            message: 'Question and 2 to 10 valid options are required'
+            message: 'Please provide a valid question and 2 to 10 options'
         });
     }
 
@@ -246,7 +230,6 @@ router.post('/create', authMiddleware, async (req, res) => {
     }
 });
 
-
 // CLOSE POLL
 router.patch('/:poll_id/close', authMiddleware, async (req, res) => {
     try {
@@ -280,7 +263,6 @@ router.patch('/:poll_id/close', authMiddleware, async (req, res) => {
         });
     }
 });
-
 
 // DELETE POLL
 router.delete('/:poll_id', authMiddleware, async (req, res) => {

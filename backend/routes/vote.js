@@ -43,7 +43,7 @@ router.post('/:poll_id', authMiddleware, async (req, res) => {
             });
         }
 
-        // Check if poll is closed
+        // Check if poll is manually closed
         if (poll.rows[0].is_closed) {
             await client.query('ROLLBACK');
             transactionStarted = false;
