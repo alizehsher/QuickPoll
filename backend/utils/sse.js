@@ -1,3 +1,4 @@
+
 const clients = new Map();
 
 const addClient = (poll_id, res) => {
@@ -5,15 +6,33 @@ const addClient = (poll_id, res) => {
         clients.set(poll_id, new Set());
     }
 
-    clients.get(poll_id).add(res);
+    const pollClients = clients.get(poll_id);
+    pollClients.add(res);
 
-    res.on('close', () => {
-        clients.get(poll_id)?.delete(res);
+    // Keep SSE connection alive every 25 seconds
+    const heartbeat = setInterval(() => {
+        if (!res.destroyed && !res.writableEnded) {
+            try {
+                res.write(': heartbeat\n\n');
+            } catch (error) {
+                cleanup();
+            }
+        } else {
+            cleanup();
+        }
+    }, 25000);
 
-        if (clients.get(poll_id)?.size === 0) {
+    const cleanup = () => {
+        clearInterval(heartbeat);
+
+        pollClients.delete(res);
+
+        if (pollClients.size === 0) {
             clients.delete(poll_id);
         }
-    });
+    };
+
+    res.on('close', cleanup);
 };
 
 const sendUpdate = (poll_id, data) => {
@@ -22,7 +41,13 @@ const sendUpdate = (poll_id, data) => {
     if (!pollClients) return;
 
     pollClients.forEach((res) => {
-        res.write(`data: ${JSON.stringify(data)}\n\n`);
+        if (!res.destroyed && !res.writableEnded) {
+            try {
+                res.write(`data: ${JSON.stringify(data)}\n\n`);
+            } catch (error) {
+                console.error('SSE update error:', error);
+            }
+        }
     });
 };
 

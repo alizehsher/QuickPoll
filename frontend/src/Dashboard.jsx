@@ -16,16 +16,32 @@ function Dashboard({ user, onLogout }) {
   const [options, setOptions] = useState(['', '']);
   const [creating, setCreating] = useState(false);
 
+  const [allowMultipleVotes, setAllowMultipleVotes] = useState(false);
+  const [endsAt, setEndsAt] = useState('');
+
   const [sharePoll, setSharePoll] = useState(null);
+
   const [pollIdInput, setPollIdInput] = useState('');
   const [openingById, setOpeningById] = useState(false);
 
   const token = localStorage.getItem('token');
-  const API = 'https://quick-poll-sigma.vercel.app/api';
+
+  const API = import.meta.env.DEV
+    ? 'http://localhost:5000/api'
+    : 'https://quick-poll-sigma.vercel.app/api';
 
   const headers = {
     'Content-Type': 'application/json',
     Authorization: `Bearer ${token}`
+  };
+
+  // Format current time in the browser's LOCAL timezone
+  const getLocalDateTime = (date) => {
+    const offset = date.getTimezoneOffset() * 60000;
+
+    return new Date(date.getTime() - offset)
+      .toISOString()
+      .slice(0, 16);
   };
 
   const handleResponse = async (response) => {
@@ -34,9 +50,11 @@ function Dashboard({ user, onLogout }) {
       onLogout();
       return false;
     }
+
     return true;
   };
 
+  // LOAD DATA
   const loadData = useCallback(async () => {
     setLoading(true);
     setError('');
@@ -65,10 +83,27 @@ function Dashboard({ user, onLogout }) {
         );
       }
 
-      setPolls(Array.isArray(mineData) ? mineData : mineData.polls || []);
+      // Restore the SAME secret admin link from the saved admin_token.
+      // Only polls returned by /my-polls receive this link.
+      const myPolls = Array.isArray(mineData)
+        ? mineData
+        : mineData.polls || [];
+
+      const pollsWithAdminLinks = myPolls.map((poll) => ({
+        ...poll,
+        admin_link: poll.admin_token
+          ? `${window.location.origin}/poll/${poll.poll_id}?admin_token=${poll.admin_token}`
+          : null
+      }));
+
+      setPolls(pollsWithAdminLinks);
+
       setTrendingPolls(
-        Array.isArray(trendingData) ? trendingData : trendingData.polls || []
+        Array.isArray(trendingData)
+          ? trendingData
+          : trendingData.polls || []
       );
+
       setPublicPolls(
         Array.isArray(publicDataResult)
           ? publicDataResult
@@ -80,7 +115,7 @@ function Dashboard({ user, onLogout }) {
     } finally {
       setLoading(false);
     }
-  }, [token, onLogout]);
+  }, [API, token, onLogout]);
 
   useEffect(() => {
     loadData();
@@ -97,6 +132,23 @@ function Dashboard({ user, onLogout }) {
       return;
     }
 
+    // Convert browser-local datetime into an absolute UTC timestamp.
+    let expiryUTC = null;
+
+    if (endsAt) {
+      const selectedLocalDate = new Date(endsAt);
+
+      if (
+        Number.isNaN(selectedLocalDate.getTime()) ||
+        selectedLocalDate.getTime() <= Date.now()
+      ) {
+        alert('Please select a future end date and time.');
+        return;
+      }
+
+      expiryUTC = selectedLocalDate.toISOString();
+    }
+
     setCreating(true);
 
     try {
@@ -105,20 +157,30 @@ function Dashboard({ user, onLogout }) {
         headers,
         body: JSON.stringify({
           question: question.trim(),
-          options: cleanOptions
+          options: cleanOptions,
+          allow_multiple_votes: allowMultipleVotes,
+          ends_at: expiryUTC
         })
       });
 
-      if (!(await handleResponse(response))) return;
-
       const data = await response.json();
+
+      if (!(await handleResponse(response))) return;
 
       if (!response.ok) {
         throw new Error(data.message || 'Could not create poll.');
       }
 
+      setSharePoll({
+        ...data.poll,
+        admin_link: data.admin_link,
+        public_link: `${window.location.origin}/?poll=${data.poll.poll_id}`
+      });
+
       setQuestion('');
       setOptions(['', '']);
+      setAllowMultipleVotes(false);
+      setEndsAt('');
 
       await loadData();
       setActiveTab('mypolls');
@@ -197,16 +259,27 @@ function Dashboard({ user, onLogout }) {
   };
 
   // CLOSE POLL
-  const closePoll = async (id) => {
-    if (!window.confirm('Are you sure you want to close this poll?')) return;
+  const closePoll = async (poll) => {
+    if (!window.confirm('Are you sure you want to close this poll?')) {
+      return;
+    }
+
+    if (!poll.admin_token) {
+      alert('Admin token is missing. Please refresh your dashboard.');
+      return;
+    }
 
     try {
-      const response = await fetch(`${API}/polls/${id}/close`, {
-        method: 'PATCH',
-        headers
-      });
-
-      if (!(await handleResponse(response))) return;
+      const response = await fetch(
+        `${API}/polls/${poll.poll_id}/close`,
+        {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-admin-token': poll.admin_token
+          }
+        }
+      );
 
       const data = await response.json();
 
@@ -214,6 +287,7 @@ function Dashboard({ user, onLogout }) {
         throw new Error(data.message || 'Could not close poll.');
       }
 
+      alert('Poll closed successfully!');
       await loadData();
 
     } catch (err) {
@@ -222,16 +296,27 @@ function Dashboard({ user, onLogout }) {
   };
 
   // DELETE POLL
-  const deletePoll = async (id) => {
-    if (!window.confirm('Are you sure you want to delete this poll?')) return;
+  const deletePoll = async (poll) => {
+    if (!window.confirm('Are you sure you want to delete this poll?')) {
+      return;
+    }
+
+    if (!poll.admin_token) {
+      alert('Admin token is missing. Please refresh your dashboard.');
+      return;
+    }
 
     try {
-      const response = await fetch(`${API}/polls/${id}`, {
-        method: 'DELETE',
-        headers
-      });
-
-      if (!(await handleResponse(response))) return;
+      const response = await fetch(
+        `${API}/polls/${poll.poll_id}`,
+        {
+          method: 'DELETE',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-admin-token': poll.admin_token
+          }
+        }
+      );
 
       const data = await response.json();
 
@@ -239,6 +324,7 @@ function Dashboard({ user, onLogout }) {
         throw new Error(data.message || 'Could not delete poll.');
       }
 
+      alert('Poll deleted successfully!');
       await loadData();
 
     } catch (err) {
@@ -281,7 +367,11 @@ function Dashboard({ user, onLogout }) {
           <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-violet-50 text-2xl">
             📊
           </div>
-          <h3 className="font-bold text-slate-800">Nothing here yet</h3>
+
+          <h3 className="font-bold text-slate-800">
+            Nothing here yet
+          </h3>
+
           <p className="mt-1 text-sm text-slate-500">
             Polls will appear here when they are available.
           </p>
@@ -323,6 +413,7 @@ function Dashboard({ user, onLogout }) {
               <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-violet-50 text-violet-600">
                 ▤
               </span>
+
               <span>
                 <strong className="text-slate-700">
                   {poll.total_votes || poll.vote_count || 0}
@@ -347,7 +438,7 @@ function Dashboard({ user, onLogout }) {
 
               {owned && !poll.is_closed && (
                 <button
-                  onClick={() => closePoll(poll.poll_id)}
+                  onClick={() => closePoll(poll)}
                   className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-medium text-slate-600 transition hover:bg-slate-50"
                 >
                   Close
@@ -356,7 +447,7 @@ function Dashboard({ user, onLogout }) {
 
               {owned && (
                 <button
-                  onClick={() => deletePoll(poll.poll_id)}
+                  onClick={() => deletePoll(poll)}
                   className="rounded-xl border border-rose-100 px-3 py-2.5 text-sm font-medium text-rose-600 transition hover:bg-rose-50"
                 >
                   Delete
@@ -395,6 +486,7 @@ function Dashboard({ user, onLogout }) {
           <div className="text-[26px] font-extrabold tracking-tight">
             Quick<span className="text-[#c9b5f5]">Poll.</span>
           </div>
+
           <p className="mt-1 text-[10px] font-semibold tracking-[0.25em] text-violet-200/60">
             YOUR VOICE. YOUR CHOICE.
           </p>
@@ -418,7 +510,9 @@ function Dashboard({ user, onLogout }) {
               <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/10 text-lg">
                 {icon}
               </span>
+
               {label}
+
               {activeTab === key && !selectedPoll && (
                 <span className="ml-auto h-1.5 w-1.5 rounded-full bg-violet-200" />
               )}
@@ -434,6 +528,7 @@ function Dashboard({ user, onLogout }) {
           <p className="truncate text-sm font-semibold">
             {user?.name || 'QuickPoll user'}
           </p>
+
           <p className="mt-0.5 truncate text-xs text-violet-100/50">
             {user?.email || 'Your workspace'}
           </p>
@@ -454,9 +549,11 @@ function Dashboard({ user, onLogout }) {
             <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-violet-500">
               QUICKPOLL WORKSPACE
             </p>
+
             <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-[#2c2041] sm:text-3xl">
               {pageTitle}
             </h1>
+
             <p className="mt-1 text-sm text-slate-500">
               A clearer way to ask, share and discover opinions.
             </p>
@@ -519,7 +616,6 @@ function Dashboard({ user, onLogout }) {
 
         ) : activeTab === 'overview' ? (
           <>
-            {/* WELCOME SECTION */}
             <section className="relative mb-6 overflow-hidden rounded-[28px] bg-gradient-to-br from-[#30204c] via-[#52377f] to-[#8062bd] p-7 text-white shadow-[0_18px_50px_rgba(78,53,125,0.18)] sm:p-10">
               <div className="pointer-events-none absolute -right-12 -top-20 h-64 w-64 rounded-full border-[36px] border-white/[0.07]" />
               <div className="pointer-events-none absolute -bottom-24 right-28 h-48 w-48 rounded-full bg-fuchsia-300/10 blur-2xl" />
@@ -563,11 +659,15 @@ function Dashboard({ user, onLogout }) {
                   className="rounded-3xl border border-violet-100/80 bg-white p-5 shadow-[0_8px_26px_rgba(76,29,149,0.04)]"
                 >
                   <div className="flex items-center justify-between">
-                    <p className="text-sm font-semibold text-slate-500">{label}</p>
+                    <p className="text-sm font-semibold text-slate-500">
+                      {label}
+                    </p>
+
                     <span className={`flex h-10 w-10 items-center justify-center rounded-2xl text-xl ${color}`}>
                       {icon}
                     </span>
                   </div>
+
                   <p className="mt-3 text-3xl font-extrabold tracking-tight text-[#302344]">
                     {value}
                   </p>
@@ -581,8 +681,12 @@ function Dashboard({ user, onLogout }) {
                 <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-violet-50 text-xl">
                   🔎
                 </span>
+
                 <div>
-                  <h3 className="font-bold text-slate-800">Join a poll</h3>
+                  <h3 className="font-bold text-slate-800">
+                    Join a poll
+                  </h3>
+
                   <p className="text-xs text-slate-500">
                     Enter a Poll ID shared with you.
                   </p>
@@ -617,6 +721,7 @@ function Dashboard({ user, onLogout }) {
                   <h3 className="text-lg font-extrabold text-slate-800">
                     Your recent polls
                   </h3>
+
                   <p className="mt-1 text-xs text-slate-500">
                     A quick look at what you have created.
                   </p>
@@ -635,16 +740,17 @@ function Dashboard({ user, onLogout }) {
           </>
 
         ) : activeTab === 'create' ? (
-          /* CREATE POLL */
           <section className="max-w-3xl rounded-3xl border border-violet-100 bg-white p-6 shadow-[0_8px_30px_rgba(76,29,149,0.06)] sm:p-9">
             <div className="mb-7 flex items-center gap-4">
               <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-violet-50 text-2xl">
                 ✍️
               </span>
+
               <div>
                 <h2 className="text-xl font-extrabold text-slate-800">
                   Create a new poll
                 </h2>
+
                 <p className="mt-1 text-sm text-slate-500">
                   Ask a question and add at least two answer options.
                 </p>
@@ -669,6 +775,7 @@ function Dashboard({ user, onLogout }) {
                 <label className="text-sm font-bold text-slate-700">
                   Answer options
                 </label>
+
                 <span className="text-xs text-slate-400">
                   {options.length}/10 options
                 </span>
@@ -710,6 +817,37 @@ function Dashboard({ user, onLogout }) {
                 </button>
               )}
 
+              {/* POLL SETTINGS */}
+              <div className="mb-6 space-y-4 rounded-2xl border border-violet-100 bg-violet-50/50 p-4">
+                <label className="flex items-center gap-3 text-sm font-semibold text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={allowMultipleVotes}
+                    onChange={e => setAllowMultipleVotes(e.target.checked)}
+                    className="h-4 w-4 accent-violet-700"
+                  />
+                  Allow voters to select multiple options
+                </label>
+
+                <div>
+                  <label className="mb-2 block text-sm font-semibold text-slate-700">
+                    Poll end date and time (optional)
+                  </label>
+
+                  <input
+                    type="datetime-local"
+                    value={endsAt}
+                    onChange={e => setEndsAt(e.target.value)}
+                    min={getLocalDateTime(new Date())}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-violet-400"
+                  />
+
+                  <p className="mt-1 text-xs text-slate-500">
+                    Time is selected in your local timezone. Polls expire at the same global moment for everyone.
+                  </p>
+                </div>
+              </div>
+
               <button
                 disabled={creating}
                 className="w-full rounded-xl bg-violet-700 py-3.5 text-sm font-bold text-white shadow-md shadow-violet-200 transition hover:bg-violet-800 disabled:opacity-60"
@@ -735,6 +873,7 @@ function Dashboard({ user, onLogout }) {
       {sharePoll && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#1b1230]/65 p-4 backdrop-blur-sm">
           <div className="w-full max-w-md rounded-[28px] border border-violet-100 bg-white p-7 text-center shadow-2xl">
+
             <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-violet-50 text-2xl">
               🔗
             </div>
@@ -751,6 +890,7 @@ function Dashboard({ user, onLogout }) {
               Poll ID: #{sharePoll.poll_id}
             </p>
 
+            {/* QR CODE */}
             <div className="my-5 flex justify-center rounded-2xl bg-slate-50 p-5">
               <QRCodeSVG
                 value={`${window.location.origin}/?poll=${sharePoll.poll_id}`}
@@ -758,21 +898,65 @@ function Dashboard({ user, onLogout }) {
               />
             </div>
 
-            <p className="mb-5 break-all text-xs text-slate-400">
-              {`${window.location.origin}/?poll=${sharePoll.poll_id}`}
-            </p>
+            {/* PUBLIC LINK */}
+            <div className="mb-4 text-left">
+              <p className="mb-2 text-sm font-bold text-slate-700">
+                Public Poll Link
+              </p>
 
-            <button
-              onClick={() => {
-                navigator.clipboard.writeText(
-                  `${window.location.origin}/?poll=${sharePoll.poll_id}`
-                );
-                alert('Poll link copied!');
-              }}
-              className="mb-3 w-full rounded-xl bg-violet-700 py-3 text-sm font-bold text-white hover:bg-violet-800"
-            >
-              Copy poll link
-            </button>
+              <p className="break-all rounded-xl bg-slate-50 p-3 text-xs text-slate-500">
+                {`${window.location.origin}/?poll=${sharePoll.poll_id}`}
+              </p>
+
+              <button
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(
+                      `${window.location.origin}/?poll=${sharePoll.poll_id}`
+                    );
+                    alert('Public poll link copied!');
+                  } catch {
+                    alert('Could not copy link. Please try again.');
+                  }
+                }}
+                className="mt-2 w-full rounded-xl bg-violet-700 py-3 text-sm font-bold text-white hover:bg-violet-800"
+              >
+                Copy Public Poll Link
+              </button>
+            </div>
+
+            {/* SECRET ADMIN LINK - ONLY FOR POLL OWNER */}
+            {sharePoll.admin_link && (
+              <div className="mb-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-left">
+                <p className="mb-2 text-sm font-bold text-amber-800">
+                  🔐 Secret Admin Link
+                </p>
+
+                <p className="mb-3 break-all text-xs text-amber-700">
+                  {sharePoll.admin_link}
+                </p>
+
+                <button
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(
+                        sharePoll.admin_link
+                      );
+                      alert('Secret Admin Link copied!');
+                    } catch {
+                      alert('Could not copy link. Please try again.');
+                    }
+                  }}
+                  className="w-full rounded-xl bg-amber-600 py-3 text-sm font-bold text-white hover:bg-amber-700"
+                >
+                  Copy Secret Admin Link
+                </button>
+
+                <p className="mt-2 text-xs text-amber-700">
+                  Keep this link private. Anyone with it may manage your poll.
+                </p>
+              </div>
+            )}
 
             <button
               onClick={() => setSharePoll(null)}
@@ -780,9 +964,11 @@ function Dashboard({ user, onLogout }) {
             >
               Close
             </button>
+
           </div>
         </div>
       )}
+
     </div>
   );
 }
