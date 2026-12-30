@@ -363,16 +363,8 @@ router.delete('/:poll_id', async (req, res) => {
             });
         }
 
-        await client.query(
-            'DELETE FROM votes WHERE poll_id = $1',
-            [poll_id]
-        );
-
-        await client.query(
-            'DELETE FROM poll_options WHERE poll_id = $1',
-            [poll_id]
-        );
-
+        // Related votes and options are deleted automatically
+        // through ON DELETE CASCADE foreign keys.
         await client.query(
             'DELETE FROM polls WHERE poll_id = $1',
             [poll_id]
