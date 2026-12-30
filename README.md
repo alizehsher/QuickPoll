@@ -32,6 +32,11 @@ Poll creators can manage their polls through a private Secret Admin Link, while 
 - Secure Password Hashing
 - JWT-Based Authentication
 
+### Demo Credentials
+
+- Email: alizeh123+test@gmail.com
+- Password: Available upon request.
+
 ### Poll Management
 - Create and Manage Polls
 - Add 2–10 Poll Options
@@ -49,6 +54,17 @@ Poll creators can manage their polls through a private Secret Admin Link, while 
 - Closed Poll Voting Restrictions
 - Expired Poll Voting Restrictions
 
+### How Voting Works
+
+1. Users can open public poll links without creating an account or logging in.
+2. Each anonymous voter is identified using a browser-based voter token.
+3. For single-choice polls, voters can select one option per poll.
+4. For multiple-selection polls, voters can select multiple options and submit them together.
+5. Duplicate votes are prevented using database-level unique constraints.
+6. Poll results update in real time using Server-Sent Events (SSE).
+7. Voting is disabled when a poll is closed or its expiration time has passed.
+8. Poll creators can manage their polls through their private Secret Admin Link.
+
 ### Results and Sharing
 - Real-Time Poll Results Using Server-Sent Events (SSE)
 - QR Code Poll Sharing
@@ -64,7 +80,7 @@ Poll creators can manage their polls through a private Secret Admin Link, while 
 
 ### Desktop Dashboard
 
-![QuickPoll Desktop Dashboard](docs/screenshots/desktop%20s.JPG)
+![QuickPoll Desktop Dashboard](docs/screenshots/desktop_screenshot.JPG)
 
 ### Mobile Screenshot 1
 
