@@ -21,24 +21,44 @@ Watch the complete QuickPoll demonstration (2:05):
 
 QuickPoll is a web-based polling application that allows users to create polls, share them with others, cast votes, and view results in real time.
 
-The main goal of QuickPoll is to provide a simple, interactive, and user-friendly platform for conducting online polls.
+The main goal of QuickPoll is to provide a simple, interactive, and user-friendly platform for collecting opinions without requiring participants to create an account.
+
+Poll creators can manage their polls through a private Secret Admin Link, while participants can access public polls and vote without signing up.
 
 ## ✨ Features
 
+### User Authentication
 - User Registration and Login
 - Secure Password Hashing
 - JWT-Based Authentication
+
+### Poll Management
 - Create and Manage Polls
-- Add Multiple Poll Options
-- Submit Votes
-- Duplicate Vote Prevention
-- Real-Time Poll Results
-- QR Code Poll Sharing
-- Public Polls
-- Trending Polls
+- Add 2–10 Poll Options
+- Optional Poll Expiration Date and Time
 - Close Poll Functionality
 - Delete Poll Functionality
+- Private Secret Admin Link for Poll Management
+
+### Voting System
+- Public Poll Viewing Without Login
+- Anonymous Voting Without Registration
+- Single-Choice Voting
+- Multiple-Selection Voting
+- Duplicate Vote Prevention
+- Closed Poll Voting Restrictions
+- Expired Poll Voting Restrictions
+
+### Results and Sharing
+- Real-Time Poll Results Using Server-Sent Events (SSE)
+- QR Code Poll Sharing
+- Public Poll Links
+- Trending Polls
+
+### User Interface
 - Responsive User Interface
+- Desktop and Mobile Support
+- Interactive Dashboard
 
 ## 🖥️ Screenshots
 
@@ -75,6 +95,7 @@ The main goal of QuickPoll is to provide a simple, interactive, and user-friendl
 
 ### Database
 - PostgreSQL
+- Neon Database
 
 ### Development Tools
 - Visual Studio Code
@@ -82,16 +103,15 @@ The main goal of QuickPoll is to provide a simple, interactive, and user-friendl
 - Git
 - GitHub
 - Vercel
-- Neon Database
 
 ## 🗄️ Database Structure
 
-QuickPoll uses four main database tables:
+QuickPoll uses four main PostgreSQL database tables:
 
-1. **Users:** Stores user account details.
-2. **Polls:** Stores poll questions and settings.
-3. **Poll Options:** Stores available options for each poll.
-4. **Votes:** Stores submitted votes and their relationships with users and polls.
+1. **Users:** Stores registered user account details.
+2. **Polls:** Stores poll questions, settings, ownership, and expiration information.
+3. **Poll Options:** Stores the available options for each poll.
+4. **Votes:** Stores submitted votes and their relationships with polls and options.
 
 ### Entity Relationship Diagram (ERD)
 
@@ -99,7 +119,31 @@ QuickPoll uses four main database tables:
 
 The editable pgAdmin ERD project is available in the `docs` folder as `QuickPoll_ERD.pgerd`.
 
-**Duplicate Vote Prevention:** A unique database constraint on `(user_id, poll_id)` prevents the same registered user from voting more than once in a poll.
+### Database Schema SQL
+
+The PostgreSQL database schema, including table definitions and database constraints, is available here:
+
+[**View Database Schema (database_schema.sql)**](docs/database_schema.sql)
+
+### Duplicate Vote Prevention
+
+QuickPoll uses database-level unique constraints to help prevent duplicate voting.
+
+Anonymous voters are identified using a voter token. Database constraints enforce the voting rules for single-choice and multiple-selection polls.
+
+## 🔐 Security
+
+- Passwords are hashed before being stored.
+- JWT authentication protects account-related routes.
+- Public poll viewing and voting do not require registration.
+- Secret Admin Links allow poll creators to manage their polls.
+- Admin tokens are kept separate from public poll information.
+- Database credentials and secret keys are stored in environment variables.
+- Sensitive environment files are excluded from GitHub.
+- Database constraints help prevent duplicate votes.
+- Poll management operations require valid admin authorization.
+
+**Important:** Secret Admin Links should be kept private because anyone possessing a valid link may be able to manage the associated poll.
 
 ## 📁 Project Structure
 
@@ -109,6 +153,7 @@ QuickPoll/
 ├── backend/
 │   ├── routes/
 │   ├── middleware/
+│   ├── utils/
 │   ├── db.js
 │   ├── server.js
 │   └── package.json
@@ -117,11 +162,13 @@ QuickPoll/
 │   ├── public/
 │   ├── src/
 │   ├── index.html
+│   ├── vercel.json
 │   └── package.json
 │
 ├── docs/
 │   ├── QuickPoll_ERD.png
 │   ├── QuickPoll_ERD.pgerd
+│   ├── database_schema.sql
 │   └── screenshots/
 │       ├── desktop s.JPG
 │       ├── s1.jpeg
@@ -149,7 +196,7 @@ cd backend
 npm install
 ```
 
-Create a `.env` file inside the backend folder and configure your own PostgreSQL database credentials and JWT secret.
+Create a `.env` file inside the backend folder and configure your own PostgreSQL database connection string, JWT secret, and other required environment variables.
 
 Start the backend server:
 
@@ -186,13 +233,7 @@ QuickPoll is deployed using Vercel.
 
 The deployed backend uses environment variables for database connectivity and authentication.
 
-## 🔐 Security
-
-- Passwords are hashed before being stored.
-- JWT authentication protects private routes.
-- Database credentials and secret keys are stored in environment variables.
-- Sensitive environment files are excluded from GitHub.
-- Duplicate voting is prevented through a database unique constraint.
+The frontend includes Vercel rewrite configuration to support direct navigation to application routes.
 
 ## 📄 API Documentation
 
@@ -205,13 +246,14 @@ Detailed API documentation is available in:
 - Email Verification
 - Advanced Poll Analytics
 - User Profile Management
-- Optional Poll Expiration
 - Anonymous Comments
 - CSV Export
 - Additional Poll Customization
 
 ## 📝 Conclusion
 
-QuickPoll is an interactive online polling system that combines frontend development, backend programming, database management, and authentication.
+QuickPoll is an interactive online polling system that combines frontend development, backend programming, database management, authentication, and real-time communication.
 
-It provides users with an easy way to create polls, collect votes, share them, and view live results.
+It provides users with a convenient way to create polls, collect anonymous votes, share polls, prevent duplicate voting, and view live results.
+
+The application demonstrates the integration of modern web technologies to develop a practical and responsive polling platform.
