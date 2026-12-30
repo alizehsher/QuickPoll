@@ -12,8 +12,11 @@ function Voting({ poll, onBack }) {
     const [message, setMessage] = useState('');
     const [timeLeft, setTimeLeft] = useState('');
 
+    // Support boolean, string and numeric API values.
     const allowMultipleVotes =
-        poll.allow_multiple_votes === true;
+        poll.allow_multiple_votes === true ||
+        poll.allow_multiple_votes === 'true' ||
+        poll.allow_multiple_votes === 1;
 
     const [hasVoted, setHasVoted] = useState(
         Boolean(poll.voter_has_voted || poll.user_has_voted)
@@ -26,7 +29,6 @@ function Voting({ poll, onBack }) {
     });
 
     const isClosed = poll.is_closed === true || expired;
-
     const votingDisabled = isClosed || hasVoted;
 
     // Fetch current results
