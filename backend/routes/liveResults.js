@@ -1,4 +1,3 @@
-
 const express = require('express');
 const pool = require('../db');
 const { addClient } = require('../utils/sse');
@@ -34,6 +33,7 @@ router.get('/:poll_id', async (req, res) => {
 
         res.flushHeaders();
 
+        // Register client. utils/sse.js handles heartbeat and cleanup.
         addClient(pollId, res);
 
         res.write(
@@ -41,17 +41,6 @@ router.get('/:poll_id', async (req, res) => {
                 message: 'Connected to live results'
             })}\n\n`
         );
-
-        // Keep the SSE connection alive
-        const heartbeat = setInterval(() => {
-            if (!res.writableEnded) {
-                res.write(': heartbeat\n\n');
-            }
-        }, 25000);
-
-        res.on('close', () => {
-            clearInterval(heartbeat);
-        });
 
     } catch (error) {
         console.error('Live results error:', error);
